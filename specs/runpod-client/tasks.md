@@ -52,3 +52,12 @@
 ## Integration
 
 - [ ] 26. Smoke-test fixture for live RunPod API.
+
+## REST v2 Port (D35, RunPod retired REST v1 on 2026-11-15)
+
+- [x] 27. Default host `api.runpod.io`, `BASE_LEAF = "/v2"`, v2 paths (`catalog/gpus`, `catalog/datacenters`, `network-volumes`, `pods/{id}/action`).
+- [x] 28. Nested `CreatePodRequest`, `CreateTemplateRequest`, `CreateNetworkVolumeRequest` bodies.
+- [x] 29. Wrapped list responses + `pagination` traversal; unexpected shapes raise (MYT-613).
+- [x] 30. Pod readiness on v2 `status`; `ERROR`/`TERMINATED` fail the wait (MYT-614); D31 missed-poll handling.
+- [x] 31. Tags as v2 tag objects attached per resource; templates raise `NotImplementedError`.
+- [x] 32. Contract tests from the saved v2 OpenAPI document.

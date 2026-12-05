@@ -35,14 +35,15 @@ surface for starting, stopping, terminating, and inspecting pods. The
 container-first shape makes RunPod a natural `WorkloadVenue` rather
 than a `CloudVenue` in the neutral provisioning model.
 
-This client covers the cloud-shaped surface: authentication, GPU type
+This client covers the cloud-shaped surface of the RunPod REST API v2: authentication, GPU type
 and pod template enumeration, network-volume lifecycle, pod launch,
 inspect, stop, start, and terminate. Multi-node training shapes are out
 of scope at the client level — the provisioner composes per-pod calls
 to express them.
 
 Transport is REST built on `RestClientBase`. Every behaviour-bearing
-method accepts `aspects: AspectsRest = DEFAULT_RUNPOD_ASPECTS`.
+method accepts `aspects: Optional[AspectsRunpod] = None`; `None` resolves to the
+client's constructor aspects (default `DEFAULT_RUNPOD_ASPECTS`).
 Credentials enter as typed `RunpodApiKeyCredential` instances from
 `codecraftai-credentials`.
 
@@ -83,7 +84,8 @@ When checking out the code for this repository in order to test changes, agents 
 # Project Specific Rules
 
 - This package is a REST client built on `RestClientBase`. Do not mix transports.
-- Every public method takes `aspects: AspectsRest = DEFAULT_RUNPOD_ASPECTS` as a named-only parameter.
+- Every public method takes `aspects: Optional[AspectsRunpod] = None` as a named-only parameter;
+  `None` resolves to the client's constructor aspects (default `DEFAULT_RUNPOD_ASPECTS`).
 - Credentials are typed (`RunpodApiKeyCredential`); never accept raw keys on the API surface.
 
 # Pull Request Guidelines
@@ -91,14 +93,15 @@ When checking out the code for this repository in order to test changes, agents 
 # Codegen Decision (per PLAN §9.2a)
 
 The RunPod client is **hand-authored**, not generated from an OpenAPI
-document. RunPod's public API is a REST + GraphQL hybrid: the legacy
-public surface is GraphQL at `api.runpod.io/graphql` and the newer REST
-surface at `rest.runpod.io/v1` ships no machine-readable OpenAPI
-specification of release quality. With no authoritative schema to import,
-codegen would produce drift-prone, low-fidelity models. The client
-therefore hand-authors a small, typed surface — `RunpodClient`,
-`AspectsRunpod`, the `apigroups/` operation groups, and the `model/` /
-`specs/` / `enums/` dataclasses — targeting the REST API where available.
+document. It targets the RunPod REST API v2 (`https://api.runpod.io/v2`);
+REST v1 (`rest.runpod.io/v1`) was retired by RunPod on 2026-11-15. The
+official v2 OpenAPI document and RunPod's v1-to-v2 migration guide are
+saved in `specs/runpod-client/` (provenance in `design.md`) and are the
+reference for every request and response shape; the contract tests load
+the OpenAPI document. The decision to hand-author stands (D35): the client
+keeps a small, typed surface — `RunpodClient`, `AspectsRunpod`, the
+`apigroups/` operation groups, and the `model/` / `specs/` / `enums/`
+dataclasses — over the parts of the 86-path v2 API the provisioner needs.
 There is no `_codegen/` or `_spec/` directory in this package.
 
 # Packaging

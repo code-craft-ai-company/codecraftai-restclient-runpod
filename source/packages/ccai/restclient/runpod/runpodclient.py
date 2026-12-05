@@ -2,7 +2,8 @@
     .. module:: runpodclient
         :platform: Darwin, Linux, Unix, Windows
         :synopsis: Module that contains the :class:`RunpodClient` REST client
-                   for the RunPod GPU-cloud API (``rest.runpod.io/v1``).
+                   for the RunPod GPU-cloud REST API v2
+                   (``https://api.runpod.io/v2``).
 
     .. moduleauthor:: Myron Walker <myron.walker@gmail.com>
 """
@@ -30,6 +31,7 @@ from ccai.restclient.base.restclientbase import RestClientBase
 from ccai.restclient.runpod.aspectsrunpod import (
     AspectsRunpod, DEFAULT_RUNPOD_ASPECTS
 )
+from ccai.restclient.runpod.apigroups.groupsupport import resolve_aspects
 from ccai.restclient.runpod.apigroups.gputypesgroup import GpuTypesGroup
 from ccai.restclient.runpod.apigroups.datacentersgroup import DataCentersGroup
 from ccai.restclient.runpod.apigroups.podtemplatesgroup import (
@@ -63,14 +65,18 @@ from ccai.restclient.runpod.specs.runpodpodlaunchspec import (
 )
 
 
-RUNPOD_API_HOST = "rest.runpod.io"
+# RunPod REST API v2 host; every api group prefixes its leaves with ``/v2``.
+# REST v1 (``rest.runpod.io/v1``) was retired by RunPod on 2026-11-15.
+RUNPOD_API_HOST = "api.runpod.io"
 
 
 class RunpodClient(RestClientBase):
     """
         :class:`RunpodClient` is the typed, aspect-driven REST client for the
         RunPod GPU-cloud API. It is built on :class:`RestClientBase` and
-        targets the newer REST surface at ``rest.runpod.io/v1``.
+        targets the RunPod REST API v2 at ``https://api.runpod.io/v2``
+        (hand-authored against the v2 OpenAPI document saved in
+        ``specs/runpod-client/``).
 
         RunPod is container-shaped: the API surface is GPU types, data
         centers, pod templates, network volumes, and pods. The client
@@ -199,7 +205,7 @@ class RunpodClient(RestClientBase):
                 params: Optional[Dict[str, str]] = None,
                 json_body: Optional[Union[Dict[str, Any], list]] = None,
                 headers: Optional[Dict[str, str]] = None,
-                aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> Response:
+                aspects: Optional[AspectsRunpod] = None) -> Response:
         """
             Issue a single REST call against the RunPod API.
 
@@ -212,10 +218,13 @@ class RunpodClient(RestClientBase):
             :param params: Optional query-string parameters.
             :param json_body: Optional dict/list serialized as the body.
             :param headers: Optional additional request headers.
-            :param aspects: Behaviour-control aspects for the call.
+            :param aspects: Behaviour-control aspects for the call; ``None``
+                uses the client's constructor aspects.
 
             :returns: The :class:`Response` object from the call.
         """
+        aspects = resolve_aspects(client=self, aspects=aspects)
+
         session = self._authenticated_session(aspects=aspects)
 
         call_url = self._format_call_url(leaf)
@@ -268,11 +277,12 @@ class RunpodClient(RestClientBase):
     # ------------------------------------------------------------------
 
     def list_gpu_types(self, *,
-                        aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodGpuType]:
+                        aspects: Optional[AspectsRunpod] = None) -> List[RunpodGpuType]:
         """
             Enumerate every GPU type RunPod offers.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodGpuType` records.
         """
@@ -280,11 +290,12 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def list_data_centers(self, *,
-                          aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodDataCenter]:
+                          aspects: Optional[AspectsRunpod] = None) -> List[RunpodDataCenter]:
         """
             Enumerate every RunPod data center.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodDataCenter` records.
         """
@@ -292,11 +303,12 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def list_pod_templates(self, *,
-                           aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodPodTemplate]:
+                           aspects: Optional[AspectsRunpod] = None) -> List[RunpodPodTemplate]:
         """
             Enumerate every pod template.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodPodTemplate` records.
         """
@@ -304,12 +316,13 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def create_pod_template(self, *, spec: RunpodPodTemplateSpec,
-                            aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPodTemplate:
+                            aspects: Optional[AspectsRunpod] = None) -> RunpodPodTemplate:
         """
             Create a pod template (idempotent on name).
 
             :param spec: The :class:`RunpodPodTemplateSpec` to realise.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A :class:`RunpodPodTemplate` record.
         """
@@ -317,12 +330,13 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def delete_pod_template(self, *, template_id: str,
-                            aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> None:
+                            aspects: Optional[AspectsRunpod] = None) -> None:
         """
             Delete a pod template (no-op on an unknown id).
 
             :param template_id: The template identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: ``None``.
         """
@@ -330,12 +344,13 @@ class RunpodClient(RestClientBase):
         return
 
     def create_network_volume(self, *, spec: RunpodNetworkVolumeSpec,
-                              aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodNetworkVolume:
+                              aspects: Optional[AspectsRunpod] = None) -> RunpodNetworkVolume:
         """
             Create a network volume (idempotent on name + data center).
 
             :param spec: The :class:`RunpodNetworkVolumeSpec` to realise.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A :class:`RunpodNetworkVolume` record.
         """
@@ -343,11 +358,12 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def list_network_volumes(self, *,
-                             aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodNetworkVolume]:
+                             aspects: Optional[AspectsRunpod] = None) -> List[RunpodNetworkVolume]:
         """
             Enumerate every network volume.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodNetworkVolume` records.
         """
@@ -355,12 +371,13 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def delete_network_volume(self, *, volume_id: str,
-                              aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> None:
+                              aspects: Optional[AspectsRunpod] = None) -> None:
         """
             Delete a network volume (no-op on an unknown id).
 
             :param volume_id: The network-volume identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: ``None``.
         """
@@ -368,7 +385,7 @@ class RunpodClient(RestClientBase):
         return
 
     def launch_pod(self, *, spec: RunpodPodLaunchSpec,
-                   aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPod:
+                   aspects: Optional[AspectsRunpod] = None) -> RunpodPod:
         """
             Launch a pod from a :class:`RunpodPodLaunchSpec`.
 
@@ -377,7 +394,8 @@ class RunpodClient(RestClientBase):
             Cloud capacity for the GPU type.
 
             :param spec: The pod launch specification.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A :class:`RunpodPod` record.
 
@@ -389,18 +407,21 @@ class RunpodClient(RestClientBase):
         if spec is None:
             raise SemanticError("RunpodClient.launch_pod requires a spec.")
 
+        aspects = resolve_aspects(client=self, aspects=aspects)
+
         self._check_capacity(spec=spec, aspects=aspects)
 
         rtnval = self._pods.launch(spec=spec, aspects=aspects)
         return rtnval
 
     def get_pod(self, *, pod_id: str,
-                aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPod:
+                aspects: Optional[AspectsRunpod] = None) -> RunpodPod:
         """
             Retrieve a pod's current state.
 
             :param pod_id: The pod identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A :class:`RunpodPod` record.
         """
@@ -408,11 +429,12 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def list_pods(self, *,
-                  aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodPod]:
+                  aspects: Optional[AspectsRunpod] = None) -> List[RunpodPod]:
         """
             Enumerate every pod.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodPod` records.
         """
@@ -420,12 +442,13 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def start_pod(self, *, pod_id: str,
-                  aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPod:
+                  aspects: Optional[AspectsRunpod] = None) -> RunpodPod:
         """
             Start a stopped pod.
 
             :param pod_id: The pod identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: The updated :class:`RunpodPod` record.
         """
@@ -433,12 +456,13 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def stop_pod(self, *, pod_id: str,
-                 aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPod:
+                 aspects: Optional[AspectsRunpod] = None) -> RunpodPod:
         """
             Stop a running pod.
 
             :param pod_id: The pod identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: The updated :class:`RunpodPod` record.
         """
@@ -446,12 +470,13 @@ class RunpodClient(RestClientBase):
         return rtnval
 
     def terminate_pod(self, *, pod_id: str,
-                      aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> None:
+                      aspects: Optional[AspectsRunpod] = None) -> None:
         """
             Terminate a pod (no-op on an already-terminated pod).
 
             :param pod_id: The pod identifier.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: ``None``.
         """
@@ -460,15 +485,17 @@ class RunpodClient(RestClientBase):
 
     def apply_tags(self, *, resource_type: str, resource_id: str,
                    tags: Dict[str, str],
-                   aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> None:
+                   aspects: Optional[AspectsRunpod] = None) -> None:
         """
             Apply a tag set to a resource.
 
-            :param resource_type: One of ``pods`` / ``templates`` /
-                ``networkvolumes``.
+            :param resource_type: One of ``pods`` / ``networkvolumes``
+                (``templates`` raise :class:`NotImplementedError`: REST v2
+                cannot tag pod templates).
             :param resource_id: The resource identifier.
             :param tags: The tag set to apply.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: ``None``.
         """
@@ -481,12 +508,21 @@ class RunpodClient(RestClientBase):
     # ------------------------------------------------------------------
 
     def wait_until_running(self, *, pod_id: str,
-                           aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPod:
+                           aspects: Optional[AspectsRunpod] = None) -> RunpodPod:
         """
-            Poll :meth:`get_pod` until the pod reaches the running state.
+            Poll :meth:`get_pod` until the pod's actual status (REST v2
+            ``status``) is ``RUNNING``.
+
+            ``ERROR`` and ``TERMINATED`` end the wait with
+            :class:`RunpodPodFailedError`; ``PROVISIONING``, ``STARTING`` and
+            ``EXITED`` (a stopped pod being started) keep polling.  A poll
+            that fails with a connection failure accepted by
+            ``aspects.allows_connection_exception`` counts as a missed poll
+            (D31); any other exception propagates.
 
             :param pod_id: The pod identifier.
-            :param aspects: Behaviour control. ``pod_running_timeout_seconds``
+            :param aspects: Behaviour control; ``None`` uses the client's
+                constructor aspects. ``pod_running_timeout_seconds``
                 bounds the wait; ``pod_poll_interval_seconds`` sets the poll
                 cadence.
 
@@ -496,22 +532,36 @@ class RunpodClient(RestClientBase):
                 terminal-failed state; :class:`TimeoutError` when the running
                 state is not reached within the budget.
         """
+        aspects = resolve_aspects(client=self, aspects=aspects)
+
         timeout = aspects.pod_running_timeout_seconds
         interval = aspects.pod_poll_interval_seconds
         start_time = time.time()
 
+        last_status = "(not read)"
         while True:
-            pod = self.get_pod(pod_id=pod_id, aspects=aspects)
+            pod: Optional[RunpodPod] = None
+            try:
+                pod = self.get_pod(pod_id=pod_id, aspects=aspects)
+            except Exception as xcpt:
+                # D31: a poll that failed with a connection failure the
+                # caller's aspects allow is a missed poll; everything else
+                # propagates.
+                if aspects.allows_connection_exception(xcpt) is not True:
+                    raise
 
-            if pod.is_running is True:
+            if pod is not None:
+                last_status = pod.status
+
+            if pod is not None and pod.is_running is True:
                 rtnval = pod
                 return rtnval
 
-            if pod.is_failed is True:
+            if pod is not None and pod.is_failed is True:
                 err_msg_lines = ["RunPod pod entered a terminal-failed "
                                  "state while waiting for RUNNING."]
                 err_msg_lines.append("POD: {}".format(pod_id))
-                err_msg_lines.append("STATUS: {}".format(pod.desired_status))
+                err_msg_lines.append("STATUS: {}".format(pod.status))
                 err_msg = os.linesep.join(err_msg_lines)
                 raise RunpodPodFailedError(err_msg)
 
@@ -520,8 +570,7 @@ class RunpodClient(RestClientBase):
                 err_msg_lines = ["Timed out waiting for a RunPod pod to "
                                  "reach the RUNNING state."]
                 err_msg_lines.append("POD: {}".format(pod_id))
-                err_msg_lines.append("LAST STATUS: {}".format(
-                    pod.desired_status))
+                err_msg_lines.append("LAST STATUS: {}".format(last_status))
                 err_msg_lines.append("TIMEOUT: {}s".format(timeout))
                 err_msg = os.linesep.join(err_msg_lines)
                 raise TimeoutError(err_msg)
@@ -563,7 +612,7 @@ class RunpodClient(RestClientBase):
             raise RunpodAcceleratorNotAvailableError(err_msg)
 
         if spec.cloud_type == RunpodCloudType.SECURE:
-            if len(matched.secure_data_centers) == 0:
+            if matched.offers_secure_cloud is not True:
                 err_msg_lines = ["No Secure Cloud capacity is available for "
                                  "the requested RunPod GPU type."]
                 err_msg_lines.append("GPU TYPE: {}".format(spec.gpu_type_id))
@@ -571,7 +620,7 @@ class RunpodClient(RestClientBase):
                 err_msg = os.linesep.join(err_msg_lines)
                 raise RunpodCapacityUnavailableError(err_msg)
         else:
-            if len(matched.community_data_centers) == 0:
+            if matched.offers_community_cloud is not True:
                 err_msg_lines = ["No Community Cloud capacity is available "
                                  "for the requested RunPod GPU type."]
                 err_msg_lines.append("GPU TYPE: {}".format(spec.gpu_type_id))

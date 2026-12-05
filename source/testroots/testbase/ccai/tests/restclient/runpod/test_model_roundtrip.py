@@ -46,15 +46,33 @@ def test_gpu_type_roundtrip() -> None:
     """
     original = RunpodGpuType(gpu_type_id="NVIDIA H100 80GB",
                              display_name="H100", memory_gb=80,
-                             secure_data_centers=["US-CA-1"],
-                             community_data_centers=["US-TX-1", "EU-SE-1"])
+                             secure_cloud=True, community_cloud=False)
     rebuilt = RunpodGpuType.from_dict(original.to_dict())
 
     assert rebuilt.gpu_type_id == original.gpu_type_id
     assert rebuilt.display_name == original.display_name
     assert rebuilt.memory_gb == original.memory_gb
-    assert rebuilt.secure_data_centers == original.secure_data_centers
-    assert rebuilt.community_data_centers == original.community_data_centers
+    assert rebuilt.offers_secure_cloud is True
+    assert rebuilt.offers_community_cloud is False
+    return
+
+
+def test_gpu_type_v1_data_center_lists_still_answer_availability() -> None:
+    """
+        A :class:`RunpodGpuType` built with the deprecated v1 per-cloud data
+        center lists still answers the availability questions, and its v2
+        serialization carries the derived ``secure`` / ``community`` flags.
+    """
+    original = RunpodGpuType(gpu_type_id="NVIDIA H100 80GB",
+                             display_name="H100", memory_gb=80,
+                             secure_data_centers=["US-CA-1"],
+                             community_data_centers=[])
+    rebuilt = RunpodGpuType.from_dict(original.to_dict())
+
+    assert original.offers_secure_cloud is True
+    assert original.offers_community_cloud is False
+    assert rebuilt.offers_secure_cloud is True
+    assert rebuilt.offers_community_cloud is False
     return
 
 

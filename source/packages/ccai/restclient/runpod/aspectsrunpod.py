@@ -12,7 +12,7 @@ __copyright__ = "Copyright 2026, Code Craft AI LLC"
 __credits__ = []
 
 
-from typing import Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 import logging
 
@@ -24,7 +24,8 @@ from ccai.restclient.base.aspectsrest import (
     DEFAULT_CONNECTION_TIMEOUT, DEFAULT_INACTIVITY_TIMEOUT,
     DEFAULT_MONITOR_DELAY, DEFAULT_RETRY_LOGGING_INTERVAL,
     DEFAULT_LOGGING_PATTERN, DEFAULT_MUST_CONNECT,
-    DEFAULT_ALLOWED_ERROR_CODES, DEFAULT_ALLOWED_CONNECTION_EXCEPTIONS
+    DEFAULT_ALLOWED_ERROR_CODES, DEFAULT_ALLOWED_CONNECTION_EXCEPTIONS,
+    DEFAULT_CONNECTION_EXCEPTION_FILTER, DEFAULT_REAUTHENTICATE
 )
 
 
@@ -63,7 +64,9 @@ class AspectsRunpod(AspectsRest):
                  pod_running_timeout_seconds: float = DEFAULT_POD_RUNNING_TIMEOUT_SECONDS,
                  pod_poll_interval_seconds: float = DEFAULT_POD_POLL_INTERVAL_SECONDS,
                  page_size: int = DEFAULT_PAGE_SIZE,
-                 retry_budget: int = DEFAULT_RETRY_BUDGET) -> None:
+                 retry_budget: int = DEFAULT_RETRY_BUDGET,
+                 connection_exception_filter: Optional[Callable[[BaseException], bool]] = DEFAULT_CONNECTION_EXCEPTION_FILTER,
+                 reauthenticate: bool = DEFAULT_REAUTHENTICATE) -> None:
         """
             Initialize a set of RunPod REST call aspects.
 
@@ -89,6 +92,13 @@ class AspectsRunpod(AspectsRest):
             :param page_size: Page size requested for cursor-paged list calls.
             :param retry_budget: Maximum number of idempotent-create retry
                 attempts a behaviour-bearing call may make.
+            :param connection_exception_filter: Predicate classifying an
+                exception not listed in ``allowed_connection_exceptions`` as
+                a connection failure (see :class:`AspectsRest`). The
+                ``wait_until_running`` waiter treats a poll that fails with
+                such a connection failure as a missed poll; every other
+                exception propagates.
+            :param reauthenticate: Forwarded to :class:`AspectsRest`.
 
             :returns: ``None``.
         """
@@ -104,7 +114,9 @@ class AspectsRunpod(AspectsRest):
                          allowed_connection_exceptions=allowed_connection_exceptions,
                          must_connect=must_connect,
                          logger=logger,
-                         session=session)
+                         session=session,
+                         connection_exception_filter=connection_exception_filter,
+                         reauthenticate=reauthenticate)
 
         # The parent class freezes after __init__; flip the flag, assign the
         # extra attributes, and re-freeze so the aspects stay immutable.

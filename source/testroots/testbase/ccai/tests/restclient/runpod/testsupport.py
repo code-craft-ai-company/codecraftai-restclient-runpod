@@ -21,6 +21,9 @@ TEST_HOST = "rest.runpod.test"
 
 BASE_URL = "https://{}".format(TEST_HOST)
 
+# REST v2 ``pagination`` object of a final list page.
+LAST_PAGE = {"nextCursor": None, "hasNextPage": False}
+
 
 def make_credential() -> RunpodApiKeyCredential:
     """

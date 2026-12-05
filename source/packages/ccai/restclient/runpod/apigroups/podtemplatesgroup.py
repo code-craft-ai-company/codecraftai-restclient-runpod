@@ -18,11 +18,10 @@ from ccai.errors.exceptions import SemanticError
 
 from ccai.restclient.base.restapigroup import RestApiGroup
 
-from ccai.restclient.runpod.aspectsrunpod import (
-    AspectsRunpod, DEFAULT_RUNPOD_ASPECTS
-)
+from ccai.restclient.runpod.aspectsrunpod import AspectsRunpod
 from ccai.restclient.runpod.apigroups.groupsupport import (
-    iter_cursor_pages, raise_for_status, safe_json
+    compose_leaf, iter_cursor_pages, parse_object, require_identifier,
+    require_status, resolve_aspects
 )
 from ccai.restclient.runpod.model.runpodpodtemplate import RunpodPodTemplate
 from ccai.restclient.runpod.specs.runpodpodtemplatespec import (
@@ -36,19 +35,21 @@ class PodTemplatesGroup(RestApiGroup):
         — cursor-paged list, idempotent create, and idempotent delete.
     """
 
-    BASE_LEAF = "/v1"
+    BASE_LEAF = "/v2"
 
     def list(self, *,
-             aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodPodTemplate]:
+             aspects: Optional[AspectsRunpod] = None) -> List[RunpodPodTemplate]:
         """
             List every pod template, following cursor pages transparently.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodPodTemplate` records.
         """
         client = self.client
-        leaf = self.build_leaf(parts=["templates"])
+        aspects = resolve_aspects(client=client, aspects=aspects)
+        leaf = compose_leaf(base=self.BASE_LEAF, parts=["templates"])
 
         def fetch_page(cursor: Optional[str]) -> Dict[str, Any]:
             params: Dict[str, str] = {"limit": str(aspects.page_size)}
@@ -56,24 +57,28 @@ class PodTemplatesGroup(RestApiGroup):
                 params["cursor"] = cursor
             response = client.request(method="GET", leaf=leaf,
                                       params=params, aspects=aspects)
-            raise_for_status(response=response, action="list pod templates")
-            page = safe_json(response=response)
+            require_status(response=response, expected=(200,),
+                           action="list pod templates")
+            page = parse_object(response=response, action="list pod templates")
             return page
 
         rtnval: List[RunpodPodTemplate] = []
-        for entry in iter_cursor_pages(fetch_page=fetch_page):
+        for entry in iter_cursor_pages(fetch_page=fetch_page,
+                                       items_field="templates",
+                                       action="list pod templates"):
             rtnval.append(RunpodPodTemplate.from_dict(entry))
 
         return rtnval
 
     def create(self, *, spec: RunpodPodTemplateSpec,
-               aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> RunpodPodTemplate:
+               aspects: Optional[AspectsRunpod] = None) -> RunpodPodTemplate:
         """
             Create a pod template. An existing template carrying the same
             name is returned unchanged (idempotent create).
 
             :param spec: The :class:`RunpodPodTemplateSpec` to realise.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A :class:`RunpodPodTemplate` record.
 
@@ -82,47 +87,51 @@ class PodTemplatesGroup(RestApiGroup):
         if spec is None:
             raise SemanticError("PodTemplatesGroup.create requires a spec.")
 
+        client = self.client
+        aspects = resolve_aspects(client=client, aspects=aspects)
+
         existing = self._find_by_name(name=spec.name, aspects=aspects)
         if existing is not None:
             rtnval = existing
             return rtnval
 
-        client = self.client
-        leaf = self.build_leaf(parts=["templates"])
+        leaf = compose_leaf(base=self.BASE_LEAF, parts=["templates"])
         response = client.request(method="POST", leaf=leaf,
                                   json_body=spec.to_payload(),
                                   aspects=aspects)
-        raise_for_status(response=response, action="create pod template")
+        require_status(response=response, expected=(201,),
+                       action="create pod template")
 
-        rtnval = RunpodPodTemplate.from_dict(safe_json(response=response))
+        payload = parse_object(response=response, action="create pod template")
+        rtnval = RunpodPodTemplate.from_dict(payload)
         return rtnval
 
     def delete(self, *, template_id: str,
-               aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> None:
+               aspects: Optional[AspectsRunpod] = None) -> None:
         """
             Delete a pod template. Deleting an unknown id is a no-op.
 
             :param template_id: The template identifier to delete.
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: ``None``.
 
-            :raises: :class:`SemanticError` when ``template_id`` is empty.
+            :raises: :class:`SemanticError` when ``template_id`` is empty
+                or a dot segment.
         """
-        if template_id is None or len(template_id) == 0:
-            raise SemanticError("'template_id' must be a non-empty string.")
+        require_identifier(name="template_id", value=template_id)
 
         client = self.client
-        leaf = self.build_leaf(parts=["templates", template_id])
+        aspects = resolve_aspects(client=client, aspects=aspects)
+        leaf = compose_leaf(base=self.BASE_LEAF, parts=["templates", template_id])
         response = client.request(method="DELETE", leaf=leaf, aspects=aspects)
 
-        status = response.status_code
-        if 200 <= status < 300:
-            return
-        if status == 404:
+        if response.status_code == 404:
             return
 
-        raise_for_status(response=response, action="delete pod template")
+        require_status(response=response, expected=(204,),
+                       action="delete pod template")
         return
 
     def _find_by_name(self, *, name: str,

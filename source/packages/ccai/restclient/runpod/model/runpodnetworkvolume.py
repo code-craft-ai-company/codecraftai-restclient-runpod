@@ -12,7 +12,7 @@ __copyright__ = "Copyright 2026, Code Craft AI LLC"
 __credits__ = []
 
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 
 class RunpodNetworkVolume:
@@ -20,11 +20,13 @@ class RunpodNetworkVolume:
         A RunPod persistent network volume.
 
         Carries the provider volume identifier, the volume name, the size in
-        GiB, and the data center the volume is provisioned in.
+        GiB, the data center the volume is provisioned in, and the REST v2
+        storage tier (``STANDARD`` / ``HIGH_PERFORMANCE``).
     """
 
     def __init__(self, *, volume_id: str, name: str, size_gb: int,
-                 data_center_id: str) -> None:
+                 data_center_id: str,
+                 volume_type: Optional[str] = None) -> None:
         """
             Initialize a :class:`RunpodNetworkVolume`.
 
@@ -32,6 +34,7 @@ class RunpodNetworkVolume:
             :param name: The volume name.
             :param size_gb: The volume size in GiB.
             :param data_center_id: The data center the volume lives in.
+            :param volume_type: The storage tier, when known.
 
             :returns: ``None``.
         """
@@ -39,6 +42,7 @@ class RunpodNetworkVolume:
         self.name = name
         self.size_gb = size_gb
         self.data_center_id = data_center_id
+        self.volume_type = volume_type
         return
 
     def to_dict(self) -> Dict[str, Any]:
@@ -56,7 +60,8 @@ class RunpodNetworkVolume:
             "id": self.volume_id,
             "name": self.name,
             "size": self.size_gb,
-            "dataCenterId": self.data_center_id,
+            "dataCenter": self.data_center_id,
+            "type": self.volume_type,
         }
         return rtnval
 
@@ -79,12 +84,14 @@ class RunpodNetworkVolume:
         if size_gb is None:
             size_gb = data.get("size_gb", 0)
 
-        data_center_id = data.get("dataCenterId")
+        data_center_id = data.get("dataCenter")
         if data_center_id is None:
             data_center_id = data.get("data_center_id", "")
 
+        volume_type = data.get("type")
+
         rtnval = cls(volume_id=volume_id, name=name, size_gb=size_gb,
-                     data_center_id=data_center_id)
+                     data_center_id=data_center_id, volume_type=volume_type)
         return rtnval
 
 
