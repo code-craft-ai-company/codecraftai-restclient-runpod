@@ -12,11 +12,12 @@ for pods. The container-first shape makes RunPod a natural ``WorkloadVenue`` rat
 Highlights
 ==========
 
-- ``RunpodClient`` — a ``RestClientBase`` subclass covering authentication, GPU-type and pod-template enumeration, and region catalogs.
+- ``RunpodClient`` — a ``RestClientBase`` subclass for the RunPod REST API v2 (``https://api.runpod.io/v2``; REST v1 was retired on 2026-11-15) covering authentication, GPU-type and pod-template enumeration, and region catalogs.
+- Hand-authored against the official v2 OpenAPI document saved in ``specs/runpod-client/``; contract tests check every call against it.
 - Network-volume lifecycle — create, inspect, and delete persistent network volumes.
 - Pod lifecycle — launch, inspect, stop, start, and terminate container pods across secure-cloud and community-cloud tiers.
 - Scope boundary — multi-node training shapes are out of scope at the client level; the provisioner composes per-pod calls to express them.
-- Aspects-driven transport — every behaviour-bearing call accepts ``aspects: AspectsRest = DEFAULT_RUNPOD_ASPECTS``; credentials enter as typed ``RunpodApiKeyCredential`` instances from ``codecraftai-credentials``.
+- Aspects-driven transport — every behaviour-bearing call accepts ``aspects: Optional[AspectsRunpod] = None`` (omitted means the client's constructor aspects, default ``DEFAULT_RUNPOD_ASPECTS``); credentials enter as typed ``RunpodApiKeyCredential`` instances from ``codecraftai-credentials``.
 
 Repository Structure
 ====================

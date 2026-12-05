@@ -1,7 +1,7 @@
 """
     .. module:: test_properties
         :platform: Darwin, Linux, Unix, Windows
-        :synopsis: Property-based tests (hypothesis) for the RunPod client —
+        :synopsis: Property-based tests (ccai.testbase.properties) for the RunPod client —
                    paging cursor traversal totality, URL composition
                    determinism + per-segment encoding + rejection, and
                    waiter terminal-state correctness.
@@ -58,14 +58,17 @@ def test_paging_traversal_yields_every_item(page_sizes):
         cursor = None
         if is_last is False:
             cursor = "c{}".format(index)
-        pages.append({"items": items, "next": cursor})
+        pages.append({"items": items,
+                      "pagination": {"nextCursor": cursor,
+                                     "hasNextPage": cursor is not None}})
 
     page_iter = iter(pages)
 
     def fetch_page(cursor):
         return next(page_iter)
 
-    collected = list(iter_cursor_pages(fetch_page=fetch_page))
+    collected = list(iter_cursor_pages(fetch_page=fetch_page,
+                                       items_field="items"))
     expected = list(range(counter))
     assert [entry["id"] for entry in collected] == expected
 
@@ -78,7 +81,7 @@ def test_list_pods_paging_totality_over_http(total):
     client = make_client()
     aspects = AspectsRunpod(page_size=10)
 
-    pods = [{"id": "pod-{}".format(i), "desiredStatus": "RUNNING"}
+    pods = [{"id": "pod-{}".format(i), "status": "RUNNING"}
             for i in range(total)]
 
     chunk = 7
@@ -90,12 +93,14 @@ def test_list_pods_paging_totality_over_http(total):
         cursor = None
         if offset < total:
             cursor = "c{}".format(offset)
-        responses.append({"json": {"items": slice_items, "next": cursor}})
+        responses.append({"json": {"pods": slice_items,
+                                   "pagination": {"nextCursor": cursor,
+                                                  "hasNextPage": cursor is not None}}})
         if offset >= total:
             break
 
     with rm_module.Mocker() as mock:
-        mock.get("{}/v1/pods".format(BASE_URL), responses)
+        mock.get("{}/v2/pods".format(BASE_URL), responses)
         result = client.list_pods(aspects=aspects)
 
     assert len(result) == total
@@ -112,8 +117,8 @@ def test_compose_leaf_is_deterministic(segments):
     """
         URL composition is deterministic for the same segment list.
     """
-    first = compose_leaf(base="/v1", parts=list(segments))
-    second = compose_leaf(base="/v1", parts=list(segments))
+    first = compose_leaf(base="/v2", parts=list(segments))
+    second = compose_leaf(base="/v2", parts=list(segments))
     assert first == second
 
 
@@ -131,7 +136,7 @@ def test_compose_leaf_rejects_empty_segment():
         An empty path segment is rejected with SemanticError.
     """
     with testbase.raises(SemanticError):
-        compose_leaf(base="/v1", parts=["pods", ""])
+        compose_leaf(base="/v2", parts=["pods", ""])
 
 
 def test_compose_leaf_rejects_none_segment():
@@ -139,24 +144,24 @@ def test_compose_leaf_rejects_none_segment():
         A ``None`` path segment is rejected with SemanticError.
     """
     with testbase.raises(SemanticError):
-        compose_leaf(base="/v1", parts=["pods", None])
+        compose_leaf(base="/v2", parts=["pods", None])
 
 
 # ----------------------------------------------------------------------
 # wait_until_running terminal-state correctness
 # ----------------------------------------------------------------------
 
-_NON_TERMINAL = ("PENDING", "CREATED", "PROVISIONING")
+_NON_TERMINAL = ("PROVISIONING", "STARTING", "EXITED")
 
 
 @given(
     constraints={"max_examples": 40},prefix=st.lists(st.sampled_from(_NON_TERMINAL),
                        min_size=0, max_size=5),
-       terminal=st.sampled_from(("RUNNING", "FAILED")))
+       terminal=st.sampled_from(("RUNNING", "ERROR", "TERMINATED")))
 def test_waiter_resolves_to_first_terminal_state(prefix, terminal):
     """
         Against a monotonic status stream the waiter resolves to the first
-        terminal state — RUNNING returns, FAILED raises.
+        terminal state — RUNNING returns, ERROR / TERMINATED raise.
     """
     client = make_client()
     aspects = AspectsRunpod(pod_poll_interval_seconds=0.0,
@@ -164,11 +169,11 @@ def test_waiter_resolves_to_first_terminal_state(prefix, terminal):
 
     stream = []
     for status in prefix:
-        stream.append({"json": {"id": "pod-1", "desiredStatus": status}})
-    stream.append({"json": {"id": "pod-1", "desiredStatus": terminal}})
+        stream.append({"json": {"id": "pod-1", "status": status}})
+    stream.append({"json": {"id": "pod-1", "status": terminal}})
 
     with rm_module.Mocker() as mock:
-        mock.get("{}/v1/pods/pod-1".format(BASE_URL), stream)
+        mock.get("{}/v2/pods/pod-1".format(BASE_URL), stream)
         if terminal == "RUNNING":
             pod = client.wait_until_running(pod_id="pod-1", aspects=aspects)
             assert pod.is_running is True

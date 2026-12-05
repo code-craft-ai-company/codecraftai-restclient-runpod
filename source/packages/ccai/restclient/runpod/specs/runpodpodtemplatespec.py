@@ -52,11 +52,11 @@ class RunpodPodTemplateSpec:
         """
         payload: Dict[str, Any] = {
             "name": self.name,
-            "imageName": self.image_name,
-            "containerDiskInGb": self.container_disk_gb,
+            "image": self.image_name,
+            "disk": self.container_disk_gb,
         }
         if self.container_start_command is not None:
-            payload["dockerArgs"] = self.container_start_command
+            payload["args"] = self.container_start_command
 
         rtnval = payload
         return rtnval

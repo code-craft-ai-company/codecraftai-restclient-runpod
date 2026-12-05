@@ -60,7 +60,7 @@ def test_bearer_token_attached_to_request():
     """
     client = make_client()
     with rm_module.Mocker() as mock:
-        mock.get("{}/v1/gpuTypes".format(BASE_URL), json=[])
+        mock.get("{}/v2/catalog/gpus".format(BASE_URL), json={"gpus": []})
         client.list_gpu_types()
         auth = mock.last_request.headers.get("Authorization")
         assert auth == "Bearer rpa_test_0001"
@@ -72,7 +72,7 @@ def test_http_401_reclassifies_to_authentication_error():
     """
     client = make_client()
     with rm_module.Mocker() as mock:
-        mock.get("{}/v1/gpuTypes".format(BASE_URL), status_code=401,
+        mock.get("{}/v2/catalog/gpus".format(BASE_URL), status_code=401,
                  text="unauthorized")
         with testbase.raises(RunpodAuthenticationError):
             client.list_gpu_types()
@@ -84,7 +84,7 @@ def test_http_403_reclassifies_to_authentication_error():
     """
     client = make_client()
     with rm_module.Mocker() as mock:
-        mock.get("{}/v1/gpuTypes".format(BASE_URL), status_code=403,
+        mock.get("{}/v2/catalog/gpus".format(BASE_URL), status_code=403,
                  text="forbidden")
         with testbase.raises(RunpodAuthenticationError):
             client.list_gpu_types()

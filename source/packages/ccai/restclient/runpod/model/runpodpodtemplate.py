@@ -60,9 +60,9 @@ class RunpodPodTemplate:
         rtnval: Dict[str, Any] = {
             "id": self.template_id,
             "name": self.name,
-            "imageName": self.image_name,
-            "containerDiskInGb": self.container_disk_gb,
-            "dockerArgs": self.container_start_command,
+            "image": self.image_name,
+            "disk": self.container_disk_gb,
+            "args": self.container_start_command,
         }
         return rtnval
 
@@ -81,17 +81,20 @@ class RunpodPodTemplate:
 
         name = data.get("name", "")
 
-        image_name = data.get("imageName")
+        image_name = data.get("image")
         if image_name is None:
             image_name = data.get("image_name", "")
 
-        container_disk_gb = data.get("containerDiskInGb")
+        container_disk_gb = data.get("disk")
         if container_disk_gb is None:
             container_disk_gb = data.get("container_disk_gb", 10)
 
-        container_start_command = data.get("dockerArgs")
+        container_start_command = data.get("args")
         if container_start_command is None:
             container_start_command = data.get("container_start_command")
+        if container_start_command is not None and len(container_start_command) == 0:
+            # REST v2 reports "no command override" as an empty ``args``.
+            container_start_command = None
 
         rtnval = cls(template_id=template_id, name=name,
                      image_name=image_name,

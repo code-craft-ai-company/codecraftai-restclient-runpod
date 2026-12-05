@@ -12,70 +12,53 @@ __copyright__ = "Copyright 2026, Code Craft AI LLC"
 __credits__ = []
 
 
-from typing import Any, Dict, List
+from typing import List, Optional
 
 from ccai.restclient.base.restapigroup import RestApiGroup
 
-from ccai.restclient.runpod.aspectsrunpod import (
-    AspectsRunpod, DEFAULT_RUNPOD_ASPECTS
+from ccai.restclient.runpod.aspectsrunpod import AspectsRunpod
+from ccai.restclient.runpod.apigroups.groupsupport import (
+    compose_leaf, extract_items, parse_object, require_status,
+    resolve_aspects
 )
-from ccai.restclient.runpod.apigroups.groupsupport import raise_for_status
 from ccai.restclient.runpod.model.runpoddatacenter import RunpodDataCenter
 
 
 class DataCentersGroup(RestApiGroup):
     """
         :class:`DataCentersGroup` exposes the RunPod data-center catalog
-        endpoint. The catalog is a small, non-paged collection.
+        endpoint. The REST v2 catalog
+        (``GET /v2/catalog/datacenters``) is a small, non-paged collection wrapped as
+        ``{"dataCenters": [...]}``.
     """
 
-    BASE_LEAF = "/v1"
+    BASE_LEAF = "/v2"
 
     def list(self, *,
-             aspects: AspectsRunpod = DEFAULT_RUNPOD_ASPECTS) -> List[RunpodDataCenter]:
+             aspects: Optional[AspectsRunpod] = None) -> List[RunpodDataCenter]:
         """
             List every RunPod data center.
 
-            :param aspects: Behaviour control for the call.
+            :param aspects: Behaviour control for the call; ``None`` uses the
+                client's constructor aspects.
 
             :returns: A list of :class:`RunpodDataCenter` records.
         """
         client = self.client
-        leaf = self.build_leaf(parts=["datacenters"])
+        aspects = resolve_aspects(client=client, aspects=aspects)
+        leaf = compose_leaf(base=self.BASE_LEAF, parts=["catalog", "datacenters"])
         response = client.request(method="GET", leaf=leaf, aspects=aspects)
-        raise_for_status(response=response, action="list data centers")
+        require_status(response=response, expected=(200,),
+                       action="list data centers")
 
-        payload = response.json()
-        raw_entries = self._extract_entries(payload=payload)
+        payload = parse_object(response=response, action="list data centers")
+        raw_entries = extract_items(payload=payload, items_field="dataCenters",
+                                    action="list data centers")
 
         rtnval: List[RunpodDataCenter] = []
         for entry in raw_entries:
             rtnval.append(RunpodDataCenter.from_dict(entry))
 
-        return rtnval
-
-    def _extract_entries(self, *, payload: Any) -> List[Dict[str, Any]]:
-        """
-            Extract the data-center entry list from a response payload.
-
-            :param payload: The decoded response payload.
-
-            :returns: The list of raw data-center dictionaries.
-        """
-        if isinstance(payload, list):
-            rtnval: List[Dict[str, Any]] = list(payload)
-            return rtnval
-
-        if isinstance(payload, dict):
-            entries = payload.get("dataCenters")
-            if entries is None:
-                entries = payload.get("datacenters")
-            if entries is None:
-                entries = payload.get("items", [])
-            rtnval = list(entries)
-            return rtnval
-
-        rtnval = []
         return rtnval
 
 
